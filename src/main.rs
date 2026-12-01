@@ -1791,7 +1791,7 @@ impl App {
 }
 
 /// One graph row: the lanes in their colors, then the commit's short hash,
-/// branches and tags, subject, and age, with the subject giving way first.
+/// branches and tags, subject, author, and age, with the subject giving way first.
 fn graph_line(row: &git::GraphRow, width: usize) -> Line<'static> {
     let mut spans: Vec<Span> = row
         .lanes
@@ -1831,11 +1831,19 @@ fn graph_line(row: &git::GraphRow, width: usize) -> Line<'static> {
         spans.push(span);
     }
     let used: usize = spans.iter().map(|s| s.width()).sum();
-    let room = width.saturating_sub(used + c.when.chars().count() + 2);
+    let author_room = width.saturating_sub(used + c.when.chars().count() + 4).min(24);
+    let author = if c.author.is_empty() || author_room == 0 {
+        String::new()
+    } else {
+        format!(" · {}", truncate_end(&c.author, author_room))
+    };
+    let author = gray(author);
+    let room = width.saturating_sub(used + author.width() + c.when.chars().count() + 2);
     if room >= 4 {
         spans.push(" ".into());
         spans.push(truncate_end(&c.subject, room).into());
     }
+    spans.push(author);
     spans.push(" ".into());
     spans.push(gray(c.when.clone()));
     Line::from(clip(spans, width))
@@ -2359,11 +2367,19 @@ mod tests {
                 hash: "abc1234".into(),
                 refs: vec!["HEAD -> main".into(), "origin/HEAD".into()],
                 subject: "fix: thing".into(),
+                author: "Jane Smith".into(),
                 when: "2h".into(),
             }),
         };
         let text: String = graph_line(&row, 60).spans.iter().map(|s| s.content.as_ref()).collect();
-        assert_eq!(text, "● abc1234 main fix: thing 2h");
+        assert_eq!(text, "● abc1234 main fix: thing · Jane Smith 2h");
+
+        // The subject gives way before the author's name and the age.
+        let text: String = graph_line(&row, 35).spans.iter().map(|s| s.content.as_ref()).collect();
+        assert_eq!(text, "● abc1234 main fix… · Jane Smith 2h");
+        for width in 0..60 {
+            assert!(graph_line(&row, width).width() <= width);
+        }
     }
 
     #[test]

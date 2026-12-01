@@ -357,12 +357,13 @@ pub struct GraphCommit {
     pub hash: String,
     pub refs: Vec<String>,
     pub subject: String,
+    pub author: String,
     pub when: String,
 }
 
 /// The commit graph for HEAD, or for every branch and tag with `all`.
 pub fn graph(dir: &Path, all: bool) -> Result<Vec<GraphRow>, String> {
-    let mut args = vec!["log", "--graph", "--color=never", "-n", "500", "--format=%x1f%h%x1f%D%x1f%s%x1f%cr"];
+    let mut args = vec!["log", "--graph", "--color=never", "-n", "500", "--format=%x1f%h%x1f%D%x1f%s%x1f%aN%x1f%cr"];
     if all {
         args.push("--all");
     }
@@ -374,11 +375,12 @@ fn parse_graph(out: &str) -> Vec<GraphRow> {
         .map(|l| {
             let mut p = l.split('\x1f');
             let lanes = p.next().unwrap_or("").trim_end().to_string();
-            let commit = match (p.next(), p.next(), p.next(), p.next()) {
-                (Some(hash), Some(refs), Some(subject), Some(when)) => Some(GraphCommit {
+            let commit = match (p.next(), p.next(), p.next(), p.next(), p.next()) {
+                (Some(hash), Some(refs), Some(subject), Some(author), Some(when)) => Some(GraphCommit {
                     hash: hash.into(),
                     refs: refs.split(", ").filter(|r| !r.is_empty()).map(String::from).collect(),
                     subject: subject.into(),
+                    author: author.into(),
                     when: short_age(when),
                 }),
                 _ => None,
@@ -569,13 +571,15 @@ mod tests {
 
     #[test]
     fn graph_rows() {
-        let rows = parse_graph("* \x1fabc1234\x1fHEAD -> main, tag: v1\x1ffix: thing\x1f2 hours ago\n|\\  \n");
+        let rows =
+            parse_graph("* \x1fabc1234\x1fHEAD -> main, tag: v1\x1ffix: thing\x1fJane Smith\x1f2 hours ago\n|\\  \n");
         assert_eq!(rows.len(), 2);
         assert_eq!(rows[0].lanes, "*");
         let c = rows[0].commit.as_ref().unwrap();
         assert_eq!(c.hash, "abc1234");
         assert_eq!(c.refs, ["HEAD -> main", "tag: v1"]);
         assert_eq!(c.subject, "fix: thing");
+        assert_eq!(c.author, "Jane Smith");
         assert_eq!(c.when, "2h");
         assert_eq!(rows[1].lanes, "|\\");
         assert!(rows[1].commit.is_none());
