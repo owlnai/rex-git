@@ -92,8 +92,10 @@ goes back to pick files.
 
 <img src="docs/graph.png" width="360" alt="The commit graph with colored lanes, a merged branch, branch and tag names, and commit ages">
 
-`g` shows the current branch's history with its lanes, branches and tags. `a` switches
-to every branch and tag, `r` refreshes, and `Esc` or `g` goes back.
+`g` shows the current branch's history with its lanes, branches and tags. Each commit
+shows its author (using Git's mailmap when present) beside its age. Long author names
+are shortened to 24 characters, and the subject is shortened first to leave room.
+`a` switches to every branch and tag, `r` refreshes, and `Esc` or `g` goes back.
 
 ### Worktrees
 
